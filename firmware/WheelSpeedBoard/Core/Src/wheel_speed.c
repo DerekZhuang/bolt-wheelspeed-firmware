@@ -1,17 +1,15 @@
-/**
- * @file    wheel_speed.c
- * @brief   Wheel speed from timer input-capture timestamps.
+/*
+ * wheel_speed.c
+ * wheel speed from tim input capture timestamps
  *
- * Method: the timer latches the count on every sensor edge. Speed comes from
- * the time between edges (period measurement), not from counting edges in a
- * fixed window, which is too coarse at low speed. Each update averages the
- * edges inside WS_AVG_WINDOW_US, so it uses many edges at high speed and at
- * least one period at low speed.
+ * timer latches the count on every sensor edge. speed = time between edges
+ * (period measurement), not counting edges in a fixed window, thats way too
+ * coarse at low speed. each update averages whatever edges are inside
+ * WS_AVG_WINDOW_US -> lots of edges at speed, at least 1 period when slow
  *
- * When edges stop, the reported speed falls smoothly instead of holding the
- * last value: if the gap since the newest edge is already longer than the
- * average period, the wheel can be going no faster than one pulse per that
- * gap, so that bound is reported. After the stop timeout it reads 0.
+ * when edges stop it shouldnt just hold the last value. if the gap since the
+ * newest edge is already longer than the avg period, wheel cant be going
+ * faster than 1 pulse per that gap, so report that. stop timeout -> 0
  */
 #include "wheel_speed.h"
 
@@ -32,7 +30,7 @@ static uint16_t sat_u16(uint64_t v)
   return (v > 0xFFFFu) ? 0xFFFFu : (uint16_t)v;
 }
 
-/* 0.01 km/h for `pulses` edges spread over `ticks` timer counts.
+/* 0.01 km/h for `pulses` edges over `ticks` counts
  * v [m/s] = pulses * (C_mm / 1000 / N) / (ticks / f)
  * v [0.01 km/h] = v [m/s] * 360 */
 static uint64_t speed_ckmh(const ws_params_t *p, uint32_t pulses, uint32_t ticks)
@@ -42,7 +40,7 @@ static uint64_t speed_ckmh(const ws_params_t *p, uint32_t pulses, uint32_t ticks
   return div_round_u64(num, den);
 }
 
-/* 0.1 Hz edge frequency */
+/* edge freq in 0.1hz */
 static uint64_t freq_dhz(const ws_params_t *p, uint32_t pulses, uint32_t ticks)
 {
   return div_round_u64((uint64_t)pulses * p->timer_hz * 10u, ticks);
@@ -52,7 +50,7 @@ void ws_init(ws_channel_t *ch, const ws_params_t *params)
 {
   ch->p = *params;
 
-  /* Shortest believable period: one pulse at max_speed_kmh.
+  /* shortest believable period = 1 pulse at max_speed_kmh
    * t [s] = (C_mm / 1000 / N) / (kmh / 3.6) */
   uint64_t num = (uint64_t)params->timer_hz * params->circumference_mm * 36u;
   uint64_t den = (uint64_t)params->pulses_per_rev * params->max_speed_kmh * 10000u;
@@ -74,12 +72,12 @@ void ws_on_edge(ws_channel_t *ch, uint32_t capture)
 {
   if (ch->count != 0u)
   {
-    /* Unsigned subtraction handles the 32-bit timer wrapping. */
+    /* unsigned subtract, handles the 32 bit wrap */
     uint32_t period = capture - ch->ts[ch->head];
     if (period < ch->min_period_ticks)
     {
-      /* Too fast to be a real slot. Keep the last good edge as the
-       * reference so the next real edge still measures a full period. */
+      /* too fast to be a real slot. keep the last good edge as the
+       * reference so the next real edge still gets a full period */
       ch->glitch_count++;
       ch->glitch_flag = true;
       return;
@@ -112,19 +110,18 @@ void ws_update(ws_channel_t *ch, uint32_t now, ws_result_t *out)
 
   if (since > ch->p.stop_timeout_ticks)
   {
-    /* Stopped. Clearing the history also stops a stale timestamp from
-     * looking recent again once the 32-bit counter wraps. */
+    /* stopped. clearing history also means an old timestamp cant look
+     * recent again after the counter wraps */
     ch->count = 0u;
     return;
   }
 
   if (ch->count < 2u)
   {
-    return;   /* first edge after a stop: no period yet */
+    return;   /* 1st edge after a stop, no period yet */
   }
 
-  /* Walk back from the newest edge while still inside the window. Always
-   * use at least one period. */
+  /* walk back from newest while still inside the window, min 1 period */
   uint32_t pulses = 1u;
   uint32_t oldest = ch->ts[ring_index(ch->head, 1u)];
   for (uint8_t back = 2u; back < ch->count; back++)
@@ -142,8 +139,8 @@ void ws_update(ws_channel_t *ch, uint32_t now, ws_result_t *out)
   uint64_t speed = speed_ckmh(&ch->p, pulses, span);
   uint64_t freq = freq_dhz(&ch->p, pulses, span);
 
-  /* Decelerating or stopping: the gap since the newest edge is longer than
-   * the average period, so cap at one pulse per that gap. */
+  /* slowing down / stopping: gap since newest edge > avg period,
+   * cap at 1 pulse per that gap */
   if ((uint64_t)since * pulses > span)
   {
     uint64_t speed_cap = speed_ckmh(&ch->p, 1u, since);

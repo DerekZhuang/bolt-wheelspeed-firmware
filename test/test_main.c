@@ -1,7 +1,7 @@
 /*
- * Host unit tests for the parts of the firmware that do not touch hardware:
- * wheel_speed.c (speed math, filtering, timeouts) and can_msgs.c (byte
- * layout). Run with `make -C test`.
+ * host unit tests for the stuff that doesnt touch hardware
+ * wheel_speed.c (speed math, filtering, timeouts) + can_msgs.c (byte layout)
+ * make -C test
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -28,7 +28,7 @@ static int g_failures;
              __FILE__, __LINE__, #actual, a_, e_, t_); } \
   } while (0)
 
-/* Same values as the placeholders in app_config.h. */
+/* same as the placeholders in app_config.h */
 static ws_params_t default_params(void)
 {
   ws_params_t p = {
@@ -42,14 +42,14 @@ static ws_params_t default_params(void)
   return p;
 }
 
-/* Period in microseconds for a speed, using the same physics as the code. */
+/* period in us for a speed, same physics as the firmware */
 static double period_us_for(const ws_params_t *p, double kmh)
 {
   double metres_per_pulse = (p->circumference_mm / 1000.0) / p->pulses_per_rev;
   return metres_per_pulse / (kmh / 3.6) * 1e6;
 }
 
-/* Feed `n` evenly spaced edges starting at `start`. Returns the last edge. */
+/* n evenly spaced edges from start, returns the last one */
 static uint32_t feed_edges(ws_channel_t *ch, uint32_t start, double period, int n)
 {
   uint32_t last = start;
@@ -66,7 +66,7 @@ static void test_min_period(void)
   ws_params_t p = default_params();
   ws_channel_t ch;
   ws_init(&ch, &p);
-  /* 47.125 mm per pulse at 300 km/h = 565.5 us */
+  /* 47.125mm per pulse @ 300 km/h = 565.5us */
   CHECK_NEAR(ch.min_period_ticks, 565, 1);
 }
 
@@ -83,7 +83,7 @@ static void test_no_edges_reads_zero(void)
 
   ws_on_edge(&ch, 1000u);
   ws_update(&ch, 1100u, &r);
-  CHECK(r.speed_ckmh == 0u);   /* one edge is not a period yet */
+  CHECK(r.speed_ckmh == 0u);   /* 1 edge isnt a period yet */
 }
 
 static void test_constant_speeds(void)
@@ -102,13 +102,13 @@ static void test_constant_speeds(void)
 
     long expected_ckmh = (long)(speeds_kmh[i] * 100.0 + 0.5);
     long expected_dhz = (long)(1e7 / period + 0.5);
-    /* 1 us timestamp rounding, worst at high speed with few pulses */
+    /* 1us timestamp rounding, worst at high speed w/ few pulses */
     CHECK_NEAR(r.speed_ckmh, expected_ckmh, expected_ckmh / 500 + 2);
     CHECK_NEAR(r.freq_dhz, expected_dhz, expected_dhz / 500 + 2);
   }
 }
 
-/* The capture timer is 32-bit and wraps every ~71.6 minutes. */
+/* timer is 32 bit, wraps every ~71.6 min */
 static void test_timer_wraparound(void)
 {
   ws_params_t p = default_params();
@@ -123,14 +123,14 @@ static void test_timer_wraparound(void)
   CHECK_NEAR(r.speed_ckmh, 6000, 15);
 }
 
-/* When the edges stop, the speed should fall, never rise, and reach 0. */
+/* edges stop -> speed only goes down, then hits 0 */
 static void test_decay_then_stop(void)
 {
   ws_params_t p = default_params();
   ws_channel_t ch;
   ws_result_t r;
   ws_init(&ch, &p);
-  double period = period_us_for(&p, 30.0);        /* ~5655 us */
+  double period = period_us_for(&p, 30.0);        /* ~5655us */
   uint32_t last = feed_edges(&ch, 1000u, period, 20);
 
   ws_update(&ch, last + 100u, &r);
@@ -147,7 +147,7 @@ static void test_decay_then_stop(void)
     prev = r.speed_ckmh;
   }
   CHECK(saw_lower);
-  CHECK(prev > 0u);                               /* not yet timed out at 500 ms */
+  CHECK(prev > 0u);                               /* not timed out yet at 500ms */
 
   ws_update(&ch, last + 500001u, &r);
   CHECK(r.speed_ckmh == 0u);
@@ -155,8 +155,7 @@ static void test_decay_then_stop(void)
   CHECK(ch.count == 0u);                          /* history cleared */
 }
 
-/* After a stop, a stale timestamp must not look recent once the counter
- * wraps all the way round. */
+/* after a stop an old timestamp shouldnt look recent again once the counter wraps all the way around */
 static void test_stale_after_wrap(void)
 {
   ws_params_t p = default_params();
@@ -170,21 +169,20 @@ static void test_stale_after_wrap(void)
   CHECK(r.speed_ckmh == 0u);
 }
 
-/* At low speed the window holds less than one period: use one period. */
+/* low speed, window < 1 period -> use 1 period */
 static void test_low_speed_uses_one_period(void)
 {
   ws_params_t p = default_params();
   ws_channel_t ch;
   ws_result_t r;
   ws_init(&ch, &p);
-  double period = period_us_for(&p, 3.0);         /* ~56550 us, > 20 ms window */
+  double period = period_us_for(&p, 3.0);         /* ~56550us, bigger than the 20ms window */
   uint32_t last = feed_edges(&ch, 0u, period, 3);
   ws_update(&ch, last + 10u, &r);
   CHECK_NEAR(r.speed_ckmh, 300, 2);
 }
 
-/* A noise edge right after a real one is dropped and flagged, and the
- * speed is unaffected. */
+/* noise edge right after a real one -> dropped + flagged, speed unaffected */
 static void test_glitch_rejected(void)
 {
   ws_params_t p = default_params();
@@ -197,11 +195,11 @@ static void test_glitch_rejected(void)
   CHECK(!r.glitch);
   uint16_t edges_before = ch.edge_count;
 
-  ws_on_edge(&ch, last + 40u);                    /* chatter, 40 us later */
+  ws_on_edge(&ch, last + 40u);                    /* chatter 40us later */
   CHECK(ch.glitch_count == 1u);
   CHECK(ch.edge_count == edges_before);
 
-  /* the next real edges still measure full periods */
+  /* next real edges still get full periods */
   for (int k = 1; k <= 5; k++)
   {
     ws_on_edge(&ch, last + (uint32_t)(k * period + 0.5));
@@ -212,10 +210,10 @@ static void test_glitch_rejected(void)
   CHECK_NEAR(r.speed_ckmh, 6000, 15);
 
   ws_update(&ch, last + 20u, &r);
-  CHECK(!r.glitch);                               /* flag clears after reporting */
+  CHECK(!r.glitch);                               /* flag clears after its reported */
 }
 
-/* Accelerating: the reading follows the newest periods inside the window. */
+/* accelerating, should follow the newest periods in the window */
 static void test_acceleration_tracks(void)
 {
   ws_params_t p = default_params();
@@ -236,7 +234,7 @@ static void test_acceleration_tracks(void)
 static void test_saturation(void)
 {
   ws_params_t p = default_params();
-  p.max_speed_kmh = 2000u;                        /* let absurd edges through */
+  p.max_speed_kmh = 2000u;                        /* let crazy fast edges through */
   ws_channel_t ch;
   ws_result_t r;
   ws_init(&ch, &p);
@@ -253,9 +251,9 @@ static void test_suspect(void)
   uint8_t mask = 0u;
 
   for (int i = 0; i < 299; i++) { mask = ws_suspect_update(&s, sp, 10u, 2000u, 3000u); }
-  CHECK(mask == 0u);                              /* 2.99 s: not yet */
+  CHECK(mask == 0u);                              /* 2.99s not yet */
   mask = ws_suspect_update(&s, sp, 10u, 2000u, 3000u);
-  CHECK(mask == 0x01u);                           /* 3.00 s: front suspect */
+  CHECK(mask == 0x01u);                           /* 3.00s front suspect */
 
   sp[0] = 2950u;                                  /* front comes back */
   mask = ws_suspect_update(&s, sp, 10u, 2000u, 3000u);
@@ -263,7 +261,7 @@ static void test_suspect(void)
 
   sp[0] = 0u; sp[1] = 1500u;                      /* rear below threshold */
   for (int i = 0; i < 500; i++) { mask = ws_suspect_update(&s, sp, 10u, 2000u, 3000u); }
-  CHECK(mask == 0u);                              /* both slow: nothing flagged */
+  CHECK(mask == 0u);                              /* both slow, nothing flagged */
 }
 
 static void test_can_packing(void)

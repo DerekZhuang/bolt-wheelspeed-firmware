@@ -30,7 +30,7 @@ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef* hfdcan)
   RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
   if(hfdcan->Instance==FDCAN1)
   {
-    /** FDCAN kernel clock from PCLK (48 MHz) */
+    /** fdcan clock from pclk (48MHz) */
     PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_FDCAN1;
     PeriphClkInit.Fdcan1ClockSelection = RCC_FDCAN1CLKSOURCE_PCLK1;
     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
@@ -43,8 +43,8 @@ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef* hfdcan)
 
     __HAL_RCC_GPIOA_CLK_ENABLE();
     /**FDCAN1 GPIO Configuration
-    PA11 [PA9]     ------> FDCAN1_RX   (TSSOP20 pin 16, no SYSCFG remap)
-    PA12 [PA10]    ------> FDCAN1_TX   (TSSOP20 pin 17, no SYSCFG remap)
+    PA11 [PA9]     ------> FDCAN1_RX   (tssop20 pin 16, no remap needed)
+    PA12 [PA10]    ------> FDCAN1_TX   (tssop20 pin 17, no remap needed)
     */
     GPIO_InitStruct.Pin = CAN_RX_Pin|CAN_TX_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
@@ -84,9 +84,9 @@ void HAL_TIM_IC_MspInit(TIM_HandleTypeDef* htim_ic)
 
     __HAL_RCC_GPIOA_CLK_ENABLE();
     /**TIM2 GPIO Configuration
-    PA0     ------> TIM2_CH1   Sensor 1 (J2)
-    PA1     ------> TIM2_CH2   Sensor 2 (J3)
-    No internal pull: the board pulls each sensor line up to 3.3 V.
+    PA0     ------> TIM2_CH1   sensor 1 (J2)
+    PA1     ------> TIM2_CH2   sensor 2 (J3)
+    no internal pull, board already pulls the sensor lines up to 3v3
     */
     GPIO_InitStruct.Pin = SENSOR1_Pin|SENSOR2_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;

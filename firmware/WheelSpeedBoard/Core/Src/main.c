@@ -2,20 +2,16 @@
 /**
   ******************************************************************************
   * @file           : main.c
-  * @brief          : BOLT wheel speed board: two Hall sensor inputs to CAN.
+  * @brief          : bolt wheel speed board, 2 hall sensors -> CAN
   ******************************************************************************
-  * What it does
-  *  - TIM2 timestamps every edge from both TLE4922 sensors (input capture,
-  *    1 us resolution, 32-bit counter).
-  *  - Every 10 ms it turns those timestamps into front and rear wheel speed
-  *    (wheel_speed.c) and sends WHEEL_SPEED on CAN (can_msgs.c).
-  *  - Every 100 ms it also sends WHEEL_SPEED_DIAG with raw edge frequency and
-  *    edge counts, for bench testing the target ring.
-  *  - Recovers from CAN bus-off on its own, and the independent watchdog
-  *    resets the chip if the main loop ever stops.
+  * - tim2 input capture timestamps every edge from both TLE4922s (1us, 32 bit)
+  * - every 10ms: timestamps -> front/rear speed (wheel_speed.c), send
+  *   WHEEL_SPEED (can_msgs.c)
+  * - every 100ms: also WHEEL_SPEED_DIAG, raw edge freq + counts for bench testing
+  * - recovers from bus-off by itself, iwdg resets if the main loop hangs
   *
-  * Layout follows STM32CubeMX (init functions, USER CODE markers) so it reads
-  * like the team's other STM32 projects. Settings live in app_config.h.
+  * kept the cubemx layout (MX_ inits, USER CODE markers) so it looks like the
+  * other team stm32 projects. settings in app_config.h
   ******************************************************************************
   */
 /* USER CODE END Header */
@@ -49,8 +45,8 @@ static ws_suspect_t ws_suspect;
 
 static uint8_t  tx_counter;          /* WHEEL_SPEED rolling counter */
 static uint8_t  diag_divider;
-static uint32_t tx_dropped;          /* frames not queued because the Tx FIFO was full */
-static uint32_t busoff_count;        /* bus-off events since boot */
+static uint32_t tx_dropped;          /* frames dropped bc tx fifo full */
+static uint32_t busoff_count;        /* bus-offs since boot */
 static uint32_t busoff_seen_ms;
 static uint8_t  busoff_waiting;
 
@@ -85,8 +81,7 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-  /* Stop the watchdog while the core is halted in the debugger, so stepping
-   * through code does not reset the chip. */
+  /* freeze iwdg when halted in the debugger, otherwise stepping resets the chip */
   __HAL_RCC_DBGMCU_CLK_ENABLE();
   __HAL_DBGMCU_FREEZE_IWDG();
 
@@ -100,8 +95,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   wheel_speed_init();
 
-  /* Nothing on the bus is addressed to this board: reject every frame so the
-   * Rx FIFOs never fill. */
+  /* nothing on the bus is for us, reject everything so rx fifos never fill */
   if (HAL_FDCAN_ConfigGlobalFilter(&hfdcan1, FDCAN_REJECT, FDCAN_REJECT,
                                    FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK)
   {
@@ -137,8 +131,8 @@ int main(void)
       next_tick_ms += CAN_WHEEL_SPEED_PERIOD_MS;
       if ((int32_t)(now_ms - next_tick_ms) >= 0)
       {
-        /* Fell more than a period behind (debugger halt): resync, do not
-         * burst out the missed frames. */
+        /* fell more than a period behind (debugger halt etc), resync
+         * instead of bursting out the missed frames */
         next_tick_ms = now_ms + CAN_WHEEL_SPEED_PERIOD_MS;
       }
       periodic_10ms();
@@ -150,7 +144,7 @@ int main(void)
 }
 
 /**
-  * @brief System Clock Configuration: HSI48, no prescaling, 48 MHz everywhere.
+  * @brief System Clock Configuration. HSI48, no dividers, 48MHz everywhere
   * @retval None
   */
 void SystemClock_Config(void)
@@ -189,7 +183,7 @@ void SystemClock_Config(void)
 }
 
 /**
-  * @brief FDCAN1 Initialization Function: classic CAN, 500 kbit/s.
+  * @brief FDCAN1 Initialization Function. classic can 500k
   * @param None
   * @retval None
   */
@@ -206,7 +200,7 @@ static void MX_FDCAN1_Init(void)
   hfdcan1.Init.NominalSyncJumpWidth = CAN_NOMINAL_SJW;
   hfdcan1.Init.NominalTimeSeg1 = CAN_NOMINAL_TSEG1;
   hfdcan1.Init.NominalTimeSeg2 = CAN_NOMINAL_TSEG2;
-  /* Data phase is unused in classic mode; HAL still checks the ranges. */
+  /* data phase not used in classic mode but HAL still range checks it */
   hfdcan1.Init.DataPrescaler = 1;
   hfdcan1.Init.DataSyncJumpWidth = 1;
   hfdcan1.Init.DataTimeSeg1 = 1;
@@ -238,8 +232,8 @@ static void MX_IWDG_Init(void)
 }
 
 /**
-  * @brief TIM2 Initialization Function: free-running 32-bit counter at
-  *        WS_TIMER_HZ, input capture on CH1 (PA0) and CH2 (PA1).
+  * @brief TIM2 Initialization Function. free running 32 bit @ WS_TIMER_HZ,
+  *        input capture CH1 (PA0) + CH2 (PA1)
   * @param None
   * @retval None
   */
@@ -264,11 +258,10 @@ static void MX_TIM2_Init(void)
   {
     Error_Handler();
   }
-  /* One edge per slot. The period is the same whichever edge is used, so
-   * an inverting buffer in front of the pin does not matter.
-   * Filter 15: the pin must hold for 8 samples at 48 MHz / 32, about 5.3 us,
-   * before an edge counts. The TLE4922 tops out at 8 kHz (62 us half
-   * period), so real edges always pass. */
+  /* 1 edge per slot. period is the same on either edge so an inverting
+   * buffer before the pin doesnt matter
+   * filter 15 = 8 samples @ 48MHz/32, ~5.3us before an edge counts.
+   * TLE4922 maxes out at 8kHz (62us half period) so real edges always pass */
   sConfigIC.ICPolarity = TIM_INPUTCHANNELPOLARITY_RISING;
   sConfigIC.ICSelection = TIM_ICSELECTION_DIRECTTI;
   sConfigIC.ICPrescaler = TIM_ICPSC_DIV1;
@@ -319,16 +312,15 @@ static void wheel_speed_init(void)
   }
 }
 
-/* Runs every CAN_WHEEL_SPEED_PERIOD_MS from the main loop. */
+/* every CAN_WHEEL_SPEED_PERIOD_MS from the main loop */
 static void periodic_10ms(void)
 {
   ws_result_t r[WS_NUM_SENSORS];
   uint16_t edges[WS_NUM_SENSORS];
   uint8_t data[8];
 
-  /* Mask only the capture interrupt while reading the shared state. The
-   * timer still latches edges in hardware, so nothing is lost; the
-   * interrupt just runs a few microseconds later. */
+  /* mask just the capture irq while reading shared state. timer still
+   * latches edges in hw so nothing gets lost, isr just runs a few us late */
   NVIC_DisableIRQ(TIM2_IRQn);
   __DSB();
   __ISB();
@@ -383,8 +375,8 @@ static void can_send(uint32_t id, const uint8_t data[8])
 {
   if (HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1) == 0u)
   {
-    /* Nobody is acknowledging (bus unplugged) or the bus is saturated.
-     * Drop this frame; the next one is only 10 ms away. */
+    /* nobody acking (bus unplugged) or bus is saturated. drop it,
+     * next one is 10ms away anyway */
     tx_dropped++;
     return;
   }
@@ -406,9 +398,9 @@ static void can_send(uint32_t id, const uint8_t data[8])
   }
 }
 
-/* On bus-off the FDCAN sets CCCR.INIT and stops. Clearing INIT starts the
- * standard recovery (129 x 11 recessive bits). Wait CAN_BUSOFF_RETRY_MS
- * first so a broken bus is not hammered. */
+/* bus-off -> fdcan sets CCCR.INIT and stops. clearing INIT starts the normal
+ * recovery (129 x 11 recessive bits). wait CAN_BUSOFF_RETRY_MS first so a
+ * broken bus doesnt get hammered */
 static void can_busoff_service(uint32_t now_ms)
 {
   if (READ_BIT(hfdcan1.Instance->CCCR, FDCAN_CCCR_INIT) == 0u)
@@ -459,8 +451,7 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
-  /* On the bike a reboot beats sitting dead. Put a breakpoint here when
-   * debugging. */
+  /* on the bike rebooting > sitting there dead. breakpoint here when debugging */
   NVIC_SystemReset();
   /* USER CODE END Error_Handler_Debug */
 }

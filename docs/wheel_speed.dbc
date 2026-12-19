@@ -54,21 +54,21 @@ BO_ 1809 WHEEL_SPEED_DIAG: 8 WheelSpeedBoard
  SG_ S2Edges : 48|16@1+ (1,0) [0|65535] "" Vector__XXX
 
 
-CM_ BO_ 1808 "Front and rear wheel speed, 100 Hz. ID 0x710 is a placeholder until assigned in the team CAN cheat sheet.";
-CM_ SG_ 1808 FrontSpeed "Front wheel speed. Saturates at 655.35.";
-CM_ SG_ 1808 RearSpeed "Rear wheel speed. Saturates at 655.35.";
-CM_ SG_ 1808 FrontSuspect "Front reads 0 while rear has been above 20 km/h for 3 s. Advisory: a wheelie or locked wheel can also do this.";
-CM_ SG_ 1808 RearSuspect "Rear reads 0 while front has been above 20 km/h for 3 s. Advisory.";
-CM_ SG_ 1808 FrontGlitch "Front edge(s) rejected as noise since the previous frame.";
-CM_ SG_ 1808 RearGlitch "Rear edge(s) rejected as noise since the previous frame.";
-CM_ SG_ 1808 CanRecovered "The board has recovered from CAN bus-off at least once since power-up.";
-CM_ SG_ 1808 Uncalibrated "Wheel circumference or ring pulse count is still a placeholder. Do not trust the speeds.";
-CM_ SG_ 1808 Counter "Increments every frame, wraps 255 to 0. A repeat or skip means a stale or lost frame.";
-CM_ BO_ 1809 "Raw sensor data for bench testing, 10 Hz. Sensor 1 is J2, sensor 2 is J3. ID 0x711 is a placeholder.";
-CM_ SG_ 1809 S1Freq "Sensor 1 edge frequency.";
-CM_ SG_ 1809 S2Freq "Sensor 2 edge frequency.";
-CM_ SG_ 1809 S1Edges "Sensor 1 accepted edges since power-up, wraps. One wheel revolution adds the ring's slot count.";
-CM_ SG_ 1809 S2Edges "Sensor 2 accepted edges since power-up, wraps.";
+CM_ BO_ 1808 "front + rear wheel speed, 100hz. id 0x710 is a placeholder until its in the cheat sheet";
+CM_ SG_ 1808 FrontSpeed "front wheel speed, saturates 655.35";
+CM_ SG_ 1808 RearSpeed "rear wheel speed, saturates 655.35";
+CM_ SG_ 1808 FrontSuspect "front 0 while rear >20 km/h for 3s. just a hint, wheelie / locked wheel looks the same";
+CM_ SG_ 1808 RearSuspect "rear 0 while front >20 km/h for 3s. just a hint";
+CM_ SG_ 1808 FrontGlitch "front edge(s) dropped as noise since last frame";
+CM_ SG_ 1808 RearGlitch "rear edge(s) dropped as noise since last frame";
+CM_ SG_ 1808 CanRecovered "recovered from bus-off at least once since power up";
+CM_ SG_ 1808 Uncalibrated "circumference or slot count still a placeholder, dont trust the speeds";
+CM_ SG_ 1808 Counter "+1 every frame, wraps. repeat/skip = stale or lost frame";
+CM_ BO_ 1809 "raw sensor data for bench testing, 10hz. sensor 1 = J2, sensor 2 = J3. id 0x711 is a placeholder";
+CM_ SG_ 1809 S1Freq "sensor 1 edge freq";
+CM_ SG_ 1809 S2Freq "sensor 2 edge freq";
+CM_ SG_ 1809 S1Edges "sensor 1 good edges since power up, wraps. 1 wheel rev adds the slot count";
+CM_ SG_ 1809 S2Edges "sensor 2 good edges since power up, wraps";
 BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
 BA_DEF_DEF_ "GenMsgCycleTime" 0;
 BA_ "GenMsgCycleTime" BO_ 1808 10;

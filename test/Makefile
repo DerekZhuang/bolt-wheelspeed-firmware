@@ -1,4 +1,4 @@
-# Host unit tests (runs on a PC, no board needed):  make -C test
+# host unit tests, runs on a pc, no board:  make -C test
 CC      ?= cc
 SRC_DIR := ../firmware/WheelSpeedBoard/Core
 CFLAGS  := -std=c11 -O1 -g -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -Werror \

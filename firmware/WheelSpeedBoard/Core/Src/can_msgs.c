@@ -1,6 +1,6 @@
-/**
- * @file    can_msgs.c
- * @brief   Packs the frames this board sends. See docs/can-messages.md.
+/*
+ * can_msgs.c
+ * packs the frames this board sends, see docs/can-messages.md
  */
 #include "can_msgs.h"
 

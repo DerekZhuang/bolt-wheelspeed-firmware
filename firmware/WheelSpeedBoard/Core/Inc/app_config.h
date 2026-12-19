@@ -1,83 +1,66 @@
-/**
- * @file    app_config.h
- * @brief   Every number the wheel speed firmware depends on, in one place.
- *
- * Values marked PLACEHOLDER are not measured yet. Change them here, rebuild,
- * and clear WS_PARAMS_ARE_PLACEHOLDERS so the CAN status bit stops warning
- * the dash and VCU that the speeds are not calibrated.
+/*
+ * app_config.h
+ * all the numbers for the wheel speed board in one spot
+ * anything marked PLACEHOLDER = not measured yet. fix it, rebuild, set
+ * WS_PARAMS_ARE_PLACEHOLDERS to 0 so the uncalibrated bit stops going out
  */
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
 
-/* -------------------------------------------------------------------------
- * Board pinout (Rev 3, STM32C092FBP6, TSSOP20)
- *   Sensor 1  J2  PA0  TIM2_CH1  (AF3)
- *   Sensor 2  J3  PA1  TIM2_CH2  (AF3)
- *   CAN RX        PA11 FDCAN1_RX (AF4)
- *   CAN TX        PA12 FDCAN1_TX (AF4)
- *   SWDIO/SWCLK   PA13 / PA14
- * ------------------------------------------------------------------------- */
+/* pinout rev 3, STM32C092FBP6 tssop20
+ *   sensor 1   J2   PA0    TIM2_CH1  af3
+ *   sensor 2   J3   PA1    TIM2_CH2  af3
+ *   can rx          PA11   FDCAN1_RX af4
+ *   can tx          PA12   FDCAN1_TX af4
+ *   swd             PA13 / PA14
+ */
 
-/* -------------------------------------------------------------------------
- * Wheel and target ring
- * ------------------------------------------------------------------------- */
+/* ---- wheel / ring ---- */
 
-/* 1 while any value below is still a placeholder. Sets WS_STATUS_UNCALIBRATED
- * in every WHEEL_SPEED frame. */
+/* 1 = still have placeholders below -> UNCALIBRATED bit set in every frame */
 #define WS_PARAMS_ARE_PLACEHOLDERS   1
 
-/* Rolling circumference in mm and pulses per wheel revolution (slots or teeth
- * on the target ring), per sensor input.
- * PLACEHOLDER: 600 mm tire (1885 mm around) and a 40-slot ring, the same
- * assumption as the November design rationale. Replace with the measured
- * ring. The diagnostic frame's edge counter gives the slot count directly:
- * turn the wheel exactly one revolution by hand and read the change. */
+/* circumference (mm) + pulses per rev (slots on the ring), per input
+ * PLACEHOLDER: 600mm tire (1885mm around), 40 slot ring, same guess as the nov design doc
+ * slot count: diag frame edge counter, turn wheel exactly 1 rev by hand, read the diff */
 #define WS_S1_CIRCUMFERENCE_MM       1885u   /* PLACEHOLDER */
 #define WS_S1_PULSES_PER_REV         40u     /* PLACEHOLDER */
 #define WS_S2_CIRCUMFERENCE_MM       1885u   /* PLACEHOLDER */
 #define WS_S2_PULSES_PER_REV         40u     /* PLACEHOLDER */
 
-/* Which input is on which wheel. PLACEHOLDER: confirm against the harness. */
+/* which input is which wheel. PLACEHOLDER, check harness */
 #define WS_FRONT_SENSOR              WS_SENSOR_1
 #define WS_REAR_SENSOR               WS_SENSOR_2
 
-/* -------------------------------------------------------------------------
- * Speed measurement
- * ------------------------------------------------------------------------- */
+/* ---- speed measurement ---- */
 
-/* TIM2 counts at 1 MHz (48 MHz / 48), so captures are in microseconds.
- * The counter is 32-bit and wraps every 71.6 minutes, which the math handles. */
+/* tim2 @ 1MHz (48MHz/48) so captures are in us
+ * 32 bit, wraps every ~71.6 min, math handles it */
 #define WS_TIMER_HZ                  1000000u
 
-/* Speed is averaged over the edges seen in this window (at least one period).
- * Shorter reacts faster, longer smooths uneven slot spacing. */
+/* average edges in this window, always at least 1 period
+ * shorter = faster response, longer = smooths uneven slots */
 #define WS_AVG_WINDOW_US             20000u
 
-/* No edge for this long means the wheel has stopped and the speed reads 0.
- * With the placeholder ring this is about 0.34 km/h. */
+/* no edge this long -> wheel stopped, reads 0. ~0.34 km/h w/ placeholder ring */
 #define WS_STOP_TIMEOUT_US           500000u
 
-/* Edges closer together than this speed allows are treated as noise and
- * dropped (chatter on a slot edge, EMI). Physically impossible for the bike. */
+/* edges closer than this speed allows = noise (slot edge chatter, emi), dropped */
 #define WS_MAX_SPEED_KMH             300u
 
-/* A wheel reading 0 while the other reads at least this fast, for at least
- * this long, gets its SUSPECT bit. Advisory only: a wheelie or a locked wheel
- * can do this too, so the speed is still sent as measured. */
+/* one wheel at 0 while the other is >= this for >= this long -> SUSPECT bit
+ * just a hint, wheelie / locked wheel looks the same. speed still sent as is */
 #define WS_SUSPECT_OTHER_KMH         20u
 #define WS_SUSPECT_TIME_MS           3000u
 
-/* -------------------------------------------------------------------------
- * CAN
- * ------------------------------------------------------------------------- */
+/* ---- can ---- */
 
-/* 500 kbit/s classic CAN, the same rate as the team's CAN-Sim test bench. */
+/* 500k classic, same as the team CAN-Sim bench */
 #define CAN_BITRATE                  500000u
 
-/* FDCAN kernel clock is PCLK = 48 MHz (HSI48, no crystal).
- * 48 MHz / 1 / (1 + 83 + 12) = 500 kbit/s, sample point 84/96 = 87.5 %.
- * SJW is set equal to TSEG2, the most resync range this timing allows,
- * because the internal oscillator is only trimmed to about 1 %. */
+/* fdcan clock = pclk = 48MHz (HSI48, no crystal)
+ * 48MHz / 1 / (1+83+12) = 500k, sample point 84/96 = 87.5%
+ * sjw = tseg2 (max resync) bc HSI is only trimmed to ~1% */
 #define CAN_KERNEL_CLOCK_HZ          48000000u
 #define CAN_NOMINAL_PRESCALER        1u
 #define CAN_NOMINAL_TSEG1            83u
@@ -88,26 +71,22 @@
 #error "CAN bit timing does not give CAN_BITRATE"
 #endif
 
-/* PLACEHOLDER IDs: not in the team's CAN cheat sheet yet. Chosen next to the
- * other team-built boards (GPCM 0x700, PDU 0x701 to 0x706) and clear of the
- * BMS (0x6B0 to 0x6B4) and motor controller (0x0A0 to 0x0C2) IDs that
- * CAN-Sim lists. Get real IDs assigned before this goes on the bike. */
+/* PLACEHOLDER ids, not in the cheat sheet yet
+ * put them next to the other team boards (gpcm 0x700, pdu 0x701-0x706)
+ * clear of bms 0x6B0-0x6B4 and motor controller 0x0A0-0x0C2 from CAN-Sim
+ * need real ones before it goes on the bike */
 #define CAN_ID_WHEEL_SPEED           0x710u
 #define CAN_ID_WHEEL_SPEED_DIAG      0x711u
 
-#define CAN_WHEEL_SPEED_PERIOD_MS    10u     /* 100 Hz */
-#define CAN_DIAG_EVERY_N_FRAMES      10u     /* 10 Hz  */
+#define CAN_WHEEL_SPEED_PERIOD_MS    10u     /* 100hz */
+#define CAN_DIAG_EVERY_N_FRAMES      10u     /* 10hz */
 
-/* After a bus-off, wait this long before starting the recovery sequence so a
- * shorted or unpowered bus is not hammered. */
+/* wait this long after bus-off before recovering, dont hammer a dead/shorted bus */
 #define CAN_BUSOFF_RETRY_MS          100u
 
-/* -------------------------------------------------------------------------
- * Watchdog
- * ------------------------------------------------------------------------- */
+/* ---- watchdog ---- */
 
-/* IWDG runs from the ~32 kHz LSI: /32 prescaler gives ~1 kHz, so the reload
- * value is roughly in ms. The main loop refreshes it every pass. */
+/* iwdg off LSI ~32kHz, /32 = ~1kHz so reload ~= ms. main loop kicks it every pass */
 #define IWDG_RELOAD_MS               200u
 
 #endif /* APP_CONFIG_H */

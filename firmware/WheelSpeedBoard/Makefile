@@ -1,10 +1,10 @@
-# Command-line build for the wheel speed board (STM32C092FBP6).
-# Needs arm-none-eabi-gcc on the PATH (STM32CubeIDE ships one, or install
-# gcc-arm-none-eabi). STM32CubeIDE users can ignore this file.
+# command line build for the wheel speed board (STM32C092FBP6)
+# needs arm-none-eabi-gcc on PATH (cubeide has one, or apt install gcc-arm-none-eabi)
+# dont need this if building in cubeide
 #
-#   make            build build/WheelSpeedBoard.elf/.hex/.bin
+#   make          -> build/WheelSpeedBoard.elf .hex .bin
 #   make clean
-#   make flash      program over SWD with STM32_Programmer_CLI (ST-LINK)
+#   make flash    -> swd w/ STM32_Programmer_CLI + st-link
 
 TARGET   := WheelSpeedBoard
 BUILD    := build
@@ -58,7 +58,7 @@ INCS     := -ICore/Inc \
 OPT      ?= -Os
 CFLAGS   := $(MCU) $(DEFS) $(INCS) $(OPT) -g3 -std=gnu11 \
             -ffunction-sections -fdata-sections -fstack-usage -Wall -MMD -MP
-# Our own files get the strict warning set; ST's files are left as shipped.
+# strict warnings on my files only, ST's stuff left alone
 APP_WARN := -Wextra -Wshadow -Wconversion -Wno-sign-conversion -Werror
 LDFLAGS  := $(MCU) -T$(LDSCRIPT) --specs=nano.specs --specs=nosys.specs \
             -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(TARGET).map -Wl,--print-memory-usage \

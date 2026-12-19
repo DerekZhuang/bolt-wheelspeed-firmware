@@ -1,9 +1,7 @@
-/**
- * @file    can_msgs.h
- * @brief   Byte layout of the frames this board sends. See docs/can-messages.md.
- *
- * All multi-byte fields are little-endian (Intel), matching how the team's
- * CAN-Sim parser reads its own boards' frames.
+/*
+ * can_msgs.h
+ * byte layout for the frames this board sends, see docs/can-messages.md
+ * everything little endian (intel), same as how CAN-Sim reads the team boards
  */
 #ifndef CAN_MSGS_H
 #define CAN_MSGS_H
@@ -15,27 +13,27 @@ extern "C" {
 #endif
 
 /* WHEEL_SPEED status byte (byte 4) */
-#define WS_STATUS_FRONT_SUSPECT   (1u << 0)  /* front reads 0 while rear is moving */
-#define WS_STATUS_REAR_SUSPECT    (1u << 1)  /* rear reads 0 while front is moving */
-#define WS_STATUS_FRONT_GLITCH    (1u << 2)  /* front edge(s) rejected as noise this period */
-#define WS_STATUS_REAR_GLITCH     (1u << 3)  /* rear edge(s) rejected as noise this period */
-#define WS_STATUS_CAN_RECOVERED   (1u << 4)  /* a bus-off recovery has happened since boot */
-#define WS_STATUS_UNCALIBRATED    (1u << 5)  /* wheel/ring parameters are placeholders */
+#define WS_STATUS_FRONT_SUSPECT   (1u << 0)  /* front 0 while rear moving */
+#define WS_STATUS_REAR_SUSPECT    (1u << 1)  /* rear 0 while front moving */
+#define WS_STATUS_FRONT_GLITCH    (1u << 2)  /* front edge(s) dropped as noise this period */
+#define WS_STATUS_REAR_GLITCH     (1u << 3)  /* rear edge(s) dropped as noise this period */
+#define WS_STATUS_CAN_RECOVERED   (1u << 4)  /* recovered from bus-off at least once since boot */
+#define WS_STATUS_UNCALIBRATED    (1u << 5)  /* wheel/ring params still placeholders */
 
 typedef struct
 {
   uint16_t front_ckmh;  /* 0.01 km/h */
   uint16_t rear_ckmh;   /* 0.01 km/h */
-  uint8_t  status;      /* WS_STATUS_* bits */
-  uint8_t  counter;     /* increments every frame, wraps at 255 */
+  uint8_t  status;      /* WS_STATUS_* */
+  uint8_t  counter;     /* +1 every frame, wraps */
 } msg_wheel_speed_t;
 
 typedef struct
 {
-  uint16_t s1_freq_dhz;  /* sensor 1 (J2) edge frequency, 0.1 Hz */
-  uint16_t s2_freq_dhz;  /* sensor 2 (J3) edge frequency, 0.1 Hz */
-  uint16_t s1_edges;     /* sensor 1 accepted edges since boot, wraps */
-  uint16_t s2_edges;     /* sensor 2 accepted edges since boot, wraps */
+  uint16_t s1_freq_dhz;  /* sensor 1 (J2) edge freq 0.1hz */
+  uint16_t s2_freq_dhz;  /* sensor 2 (J3) edge freq 0.1hz */
+  uint16_t s1_edges;     /* sensor 1 good edges since boot, wraps */
+  uint16_t s2_edges;     /* sensor 2 good edges since boot, wraps */
 } msg_wheel_speed_diag_t;
 
 void can_pack_wheel_speed(const msg_wheel_speed_t *m, uint8_t out[8]);

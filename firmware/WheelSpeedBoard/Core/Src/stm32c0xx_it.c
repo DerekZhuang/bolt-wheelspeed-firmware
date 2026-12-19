@@ -33,8 +33,7 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
-  /* Spins here until the watchdog resets the chip (about IWDG_RELOAD_MS).
-   * Halt in the debugger to inspect the fault. */
+  /* sits here till the iwdg resets it (~IWDG_RELOAD_MS). halt in debugger to look at the fault */
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
   {
@@ -68,7 +67,7 @@ void SysTick_Handler(void)
 /******************************************************************************/
 
 /**
-  * @brief This function handles TIM2 global interrupt (wheel sensor edges).
+  * @brief This function handles TIM2 global interrupt. (wheel sensor edges)
   */
 void TIM2_IRQHandler(void)
 {

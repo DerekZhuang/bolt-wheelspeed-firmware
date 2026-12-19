@@ -1,0 +1,30 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Arm GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Host unit tests
+        run: make -C test
+
+      - name: Firmware build
+        run: make -C firmware/WheelSpeedBoard
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WheelSpeedBoard-firmware
+          path: |
+            firmware/WheelSpeedBoard/build/WheelSpeedBoard.elf
+            firmware/WheelSpeedBoard/build/WheelSpeedBoard.hex
+            firmware/WheelSpeedBoard/build/WheelSpeedBoard.bin
